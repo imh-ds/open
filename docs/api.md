@@ -13,6 +13,65 @@ print(result.summary())
 save_split(result, "open-output", plot=False)
 ```
 
+## Choose the function for your task
+
+| Function in `opennet.api` | Purpose and return value | Descriptive name, still supported |
+|---|---|---|
+| `discover` | Discover a predictive network; returns `DiscoveryResult` | `explore`, `explore_network`, `discover_network` |
+| `confirm` | Test frozen links on independent data; returns a confirmation DataFrame | `confirm_network` |
+| `evaluate_fit` | Cross-validate the frozen network's predictive fit on new data; returns a fit DataFrame | `evaluate_confirmation_fit` |
+| `discover_and_confirm` | Split one dataset, discover on one part and confirm on the other | `explore_and_confirm` |
+| `discover_and_confirm_outcomes` | Run coordinated discovery/confirmation for several outcomes | `explore_and_confirm_outcomes` |
+| `analyze` / `analyse` | Split data, discover and confirm; returns `SplitResult` for one outcome or `MultiOutcomeResult` for several | `discover_and_confirm` / `discover_and_confirm_outcomes`; Explore-named forms remain supported |
+| `split_sample` | Split data before analysis; returns discovery and confirmation DataFrames | `opennet.confirm.split_sample` |
+| `plot_discovery` | Draw the discovery graph; returns a Figure, or a Path when saving to a path | `plot_network`; implementation: `opennet.explore_report.plot_explore` |
+| `save_discovery` | Save discovery tables, settings, summary and optional graph; returns a Path | `save_exploration`; implementation: `opennet.explore_report.write_explore` |
+| `save_split` | Save a `SplitResult`, including confirmation and split settings; returns a Path | `save_split_analysis` |
+| `plot_outcomes` | Draw radial facets or a combined outcome overlay; returns a Figure or Path | `opennet.explore_report.plot_outcomes` |
+| `effects_table` | Regression-style table of every link's effect, evidence and confirmation; returns a DataFrame | |
+| `model_table` | APA-style table of the stepwise models from a split result; returns a table object with `.data`, `.html` and `.save()` | |
+| `save_batch` | Save all outcome analyses and aggregate tables; returns a Path | `save_multi_outcome_analysis` |
+
+`analyze` accepts exactly one of `outcome` or `outcomes`. A string outcome runs
+the single-outcome workflow. A one-item list also runs that workflow; a list
+with multiple outcome names runs the coordinated multi-outcome workflow:
+
+```python
+single = analyze(data, outcome="Y")
+several = analyze(data, outcomes=["Y1", "Y2"])
+british_spelling = analyse(data, outcomes=["Y1", "Y2"])
+```
+
+The Discovery-named and Explore-named functions call the same implementations;
+the old names remain supported. The workflow functions accept options such as
+`include_flagged` and `correction_scope`. `DiscoveryConfig` / `ExploreConfig`,
+`DiscoveryResult` / `ExploreResult`, `SplitResult`, `MultiOutcomeResult` and
+`GraphStyle` are available from `opennet.api`.
+
+## Discovery settings (`DiscoveryConfig`)
+
+Every setting has a validated default; most analyses need none. Pass the object
+as `config=` to any workflow. `help(DiscoveryConfig)` lists the same fields.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `folds` | 10 | Cross-validation folds; each predictor is judged by how many it passes |
+| `repeats` | 1 | Repeats of the fold split, pooled; steadier tallies, proportionally slower |
+| `keep` | 0.80 | Share of folds a predictor must pass to be kept (solid link, becomes a target) |
+| `flag` | 0.40 | Share of folds to be flagged (weak lead, dotted link); `0 < flag <= keep <= 1` |
+| `noise_quantile` | 0.95 | Quantile of the noise columns used as the noise bar |
+| `tuning_folds` | 3 | Inner folds used to tune each learner inside every training set |
+| `dependence_pair` | 0.70 | Absolute Spearman correlation at which predictors are treated as a possible shared group |
+| `noise_groups` | 10 | Size-matched noise sets used as the reference for groups, interactions and blocks |
+| `interactions` | True | Test pairwise interactions (reported, never promoted) |
+| `max_interaction_pairs` | 100 | Most pairs tested per target |
+| `hide_below` | 0.001 | Links with median R² lost below this are hidden; `None` turns it off |
+| `max_depth` | None | Layers to build, outcome = depth 0; `None` has no cap |
+| `blocks` | None | Declared measurement blocks: `{name: [member, ...]}` |
+| `seed` | 0 | Fixes folds and noise columns for reproducibility |
+
+## Tables, blocks and depth limit
+
 `blocks` in `DiscoveryConfig` declares a priori measurement blocks, for example
 `DiscoveryConfig(blocks={"spillover": ["WFpos", "FWpos"]})`. It works in every
 workflow, is saved in `settings.json`, marks block rows in `links.csv`
@@ -53,40 +112,6 @@ of the graph), and `"confirmed"` only kept links the confirmation confirmed. A m
 `model_labels=False` removes it and a list or dict sets your own labels (the CSV gets them as an extra header row). The result
 has `.data` (strings), `.html`, and `.save("table.html")` or `.save("table.csv")`.
 
-## Choose the function for your task
-
-| Function in `opennet.api` | Purpose and return value | Descriptive name, still supported |
-|---|---|---|
-| `discover` | Discover a predictive network; returns `DiscoveryResult` | `explore`, `explore_network`, `discover_network` |
-| `confirm` | Test frozen links on independent data; returns a confirmation DataFrame | `confirm_network` |
-| `evaluate_fit` | Cross-validate the frozen network's predictive fit on new data; returns a fit DataFrame | `evaluate_confirmation_fit` |
-| `discover_and_confirm` | Split one dataset, discover on one part and confirm on the other | `explore_and_confirm` |
-| `discover_and_confirm_outcomes` | Run coordinated discovery/confirmation for several outcomes | `explore_and_confirm_outcomes` |
-| `analyze` / `analyse` | Split data, discover and confirm; returns `SplitResult` for one outcome or `MultiOutcomeResult` for several | `discover_and_confirm` / `discover_and_confirm_outcomes`; Explore-named forms remain supported |
-| `split_sample` | Split data before analysis; returns discovery and confirmation DataFrames | `opennet.confirm.split_sample` |
-| `plot_discovery` | Draw the discovery graph; returns a Figure, or a Path when saving to a path | `plot_network`; implementation: `opennet.explore_report.plot_explore` |
-| `save_discovery` | Save discovery tables, settings, summary and optional graph; returns a Path | `save_exploration`; implementation: `opennet.explore_report.write_explore` |
-| `save_split` | Save a `SplitResult`, including confirmation and split settings; returns a Path | `save_split_analysis` |
-| `plot_outcomes` | Draw radial facets or a combined outcome overlay; returns a Figure or Path | `opennet.explore_report.plot_outcomes` |
-| `effects_table` | Regression-style table of every link's effect, evidence and confirmation; returns a DataFrame | |
-| `save_batch` | Save all outcome analyses and aggregate tables; returns a Path | `save_multi_outcome_analysis` |
-
-`analyze` accepts exactly one of `outcome` or `outcomes`. A string outcome runs
-the single-outcome workflow. A one-item list also runs that workflow; a list
-with multiple outcome names runs the coordinated multi-outcome workflow:
-
-```python
-single = analyze(data, outcome="Y")
-several = analyze(data, outcomes=["Y1", "Y2"])
-british_spelling = analyse(data, outcomes=["Y1", "Y2"])
-```
-
-The Discovery-named and Explore-named functions call the same implementations;
-the old names remain supported. The workflow functions accept options such as
-`include_flagged` and `correction_scope`. `DiscoveryConfig` / `ExploreConfig`,
-`DiscoveryResult` / `ExploreResult`, `SplitResult`, `MultiOutcomeResult` and
-`GraphStyle` are available from `opennet.api`.
-
 ## Discover now, confirm on a new sample
 
 ```python
@@ -104,7 +129,7 @@ save_discovery(result, "confirmed-output",
 Use data independent of discovery for both confirmation and confirmation
 fit. Shared groups and interactions remain explicitly untested in confirmation.
 Predictive fit is a separate cross-validation summary, not another significance
-test. See [the method](method.md#confirmation-openconfirmconfirm).
+test. See [the method](method.md#confirmation-opennetconfirmconfirm).
 
 ## Split one dataset before analysis
 

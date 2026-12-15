@@ -20,7 +20,7 @@ We will use the supplied [fictional business dataset](../examples/tutorial/data/
 
 > **Note**
 >
-> **Five figures in this version:** [1. First-layer business network](#plot) · [2. Recursive business network](#depth) · [3. Well-being network](#wellbeing) · [4. Anxiety network](#anxiety) · [5. Combined outcome network](#overlay). Each figure appears alongside the code and explanation for that stage.
+> **Five figures in this version:** [1. First-layer business network](#step-10-draw-the-result-you-have-already-computed) · [2. Recursive business network](#step-12-now-ask-what-predicts-the-retained-predictors) · [3. Well-being network](#step-14-follow-the-well-being-network-from-the-center-outward) · [4. Anxiety network](#step-15-read-anxiety-using-the-same-sequence) · [5. Combined outcome network](#step-16-overlay-the-two-networks-after-understanding-each-one). Each figure appears alongside the code and explanation for that stage.
 
 The runnable companion, [step_by_step.py](../examples/tutorial/step_by_step.py), collects the Python from steps 2–17 in order. Read the steps first if you want to understand each decision.
 ## Part 1 · steps 01–12: Your first analysis, one decision at a time
@@ -195,7 +195,7 @@ alpha = 0.05
 
 > **Note**
 >
-> **Make these choices before inspecting results.** A random row split suits this fictional dataset of separate accounts. The standard workflow does not supply group-aware or time-ordered splitting and folds. Repeated observations, clusters, or forecasts need a design that respects those dependencies. With a small sample, consider discovery now and confirmation in a later independent sample rather than leaving both split parts too small. Below about 1,000 rows, `analyze` warns that splitting leaves small parts. Read that warning as a cue to use the [later-sample workflow](#new-sample), not as noise to suppress.
+> **Make these choices before inspecting results.** A random row split suits this fictional dataset of separate accounts. The standard workflow does not supply group-aware or time-ordered splitting and folds. Repeated observations, clusters, or forecasts need a design that respects those dependencies. With a small sample, consider discovery now and confirmation in a later independent sample rather than leaving both split parts too small. Below about 1,000 rows, `analyze` warns that splitting leaves small parts. Read that warning as a cue to use the [later-sample workflow](#discover-now-and-confirm-when-new-data-arrive), not as noise to suppress.
 
 Changing `explore_fraction` to `0.7` would give 840 discovery rows and 360 confirmation rows here. More discovery data leaves less confirmation data. There is no universally best split or fold count.
 ### Step 6. Put the decisions together and run once
@@ -238,7 +238,7 @@ print(result.summary())
 
 > **Note**
 >
-> **A real study runs this once.** To teach one idea at a time, this tutorial calls `analyze` again later with a deeper setting on the same split, after you have seen confirmation results. In a study, that lets confirmation results influence the next choice. Fix the outcome, candidates, variable roles, engine, depth, and settings first, then call `analyze` once. If you need to compare settings, compare them on the discovery rows only: see [Try settings before confirming](#tune).   Step 07
+> **A real study runs this once.** To teach one idea at a time, this tutorial calls `analyze` again later with a deeper setting on the same split, after you have seen confirmation results. In a study, that lets confirmation results influence the next choice. Fix the outcome, candidates, variable roles, engine, depth, and settings first, then call `analyze` once. If you need to compare settings, compare them on the discovery rows only: see [Try settings before confirming](#try-settings-on-discovery-rows-then-confirm-once).   Step 07
 
 ### Step 7. Read one discovery link
 
@@ -357,7 +357,7 @@ plot_discovery(
 
 The first argument is the network from step 7. `path` saves a PNG in your working directory. `confirmation` supplies link-test results; `confirmation_fit` supplies the separate fit estimates. Plotting does not refit the analysis.
 
-Open `renewal-depth1.png`. Start at the central renewal-intent node, then follow one incoming arrow. A solid line is kept; a dotted line is flagged. An edge label such as `.080 (9/10)` combines the median R² contribution and passing-fold tally. A checkmark adds confirmation status. The green ring shows discovery network fit, while D/C text gives discovery and confirmation fit in that order.
+Open `renewal-depth1.png`. Start at the central renewal-intent node, then follow one incoming arrow. A solid line is kept; a dotted line is flagged. An edge label such as `.080 (9/10)` combines the median R² contribution and passing-fold tally. A checkmark adds confirmation status. The green ring shows discovery network fit, while D/C text gives discovery and confirmation fit in that order. Edges are also coloured by the sign of the fitted effect (green positive, red negative, purple mixed; `show_direction=False` turns this off), so a figure drawn with the current package shows colour that the tutorial images below, made earlier, do not. Colour shows which way a predictor points; thickness and labels show how much it matters. For the same numbers as tables, see `effects_table` and `model_table` in the [API guide](api.md#tables-blocks-and-depth-limit).
 
 Now make a simpler version without changing the analysis:
 
@@ -434,7 +434,7 @@ deeper_result = analyze(
 )
 ```
 
-This is the same call as before with a different configuration and result name. It reruns the workflow on the same split. It is a continuation of the example, not an independent replication. In a study, choose the intended depth in advance, or choose it on discovery rows alone as in [Try settings before confirming](#tune); adding depth can add tests and alter the adjusted confirmation values.
+This is the same call as before with a different configuration and result name. It reruns the workflow on the same split. It is a continuation of the example, not an independent replication. In a study, choose the intended depth in advance, or choose it on discovery rows alone as in [Try settings before confirming](#try-settings-on-discovery-rows-then-confirm-once); adding depth can add tests and alter the adjusted confirmation values.
 
 For example, adoption's raw confirmation p-value stays the same here, but its adjusted value changes from about `2.49e-15` to `4.98e-15` because the depth-2 network adds testable links to the Holm family. This does not mean the original discovery contribution changed.
 
