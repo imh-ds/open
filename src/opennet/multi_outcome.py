@@ -31,6 +31,7 @@ class MultiOutcomeResult:
         self.settings = dict(settings)
 
     def summary(self) -> str:
+        """Plain-text overview of the split, the correction, and each outcome's network."""
         s = self.settings
         lines = [
             f"Multi-outcome split (seed {s['split_seed']}): discovery on {s['n_explore']} rows, "
@@ -118,6 +119,25 @@ def explore_and_confirm_outcomes(
     Each outcome keeps its own recursion and network. By default, confirmation
     p-values are adjusted across all outcomes; ``per_outcome`` limits adjustment
     to the links for each outcome.
+
+    Args:
+        data: The full dataset as a pandas DataFrame.
+        outcomes: Distinct outcome column names; each must be numeric and complete.
+        predictors: Candidate predictors, or ``None`` for every eligible column.
+        engine: Discovery learner: ``"ols"``, ``"elastic_net"`` or ``"lightgbm"``.
+        config: A ``DiscoveryConfig`` shared by every outcome, or ``None``.
+        explore_fraction: Share of rows used for discovery. Default 0.5.
+        split_seed: Seed for the shared row split.
+        confirm_engine: Learner for confirmation, or ``None`` for the default.
+        correction: ``"holm"`` (default) or ``"bh"``.
+        correction_scope: ``"all_outcomes"`` (default) adjusts p-values across
+            every outcome's links; ``"per_outcome"`` adjusts within each outcome.
+        alpha: Significance threshold for adjusted p-values.
+        controls: Variables adjusted for in every model but never tested.
+        covariates: Variables adjusted for, tested and drawn, never targets.
+
+    Returns:
+        A ``MultiOutcomeResult`` with one ``SplitResult`` per outcome in ``by_outcome``.
     """
     if not isinstance(data, pd.DataFrame):
         raise TypeError("data must be a pandas DataFrame")

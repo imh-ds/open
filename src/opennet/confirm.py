@@ -405,6 +405,20 @@ def confirm(result: ExploreResult, data: pd.DataFrame, engine: str | None = None
     confirmed. Constant complete-case targets and invalid OLS designs are
     retained as untested, with missing p-values and a reason; other targets
     are still tested. Scalar calls retain target-seeded LightGBM folds.
+
+    Args:
+        result: The discovery result whose links are tested. Discovery and
+            confirmation must use different rows.
+        data: Independent observations (a new sample or the held-out part of a split).
+        engine: Learner used for the tests, or ``None`` for the default above.
+        include_flagged: Also test flagged links, not only kept ones.
+        correction: Multiple-testing adjustment, ``"holm"`` (default) or ``"bh"``.
+        alpha: Significance threshold applied to the adjusted p-values.
+        seed: Seed for any randomness in the tests.
+
+    Returns:
+        A DataFrame with one row per frozen link: raw and adjusted p-values and
+        whether it is confirmed.
     """
     return _confirm(result, data, engine, include_flagged, correction, alpha, seed)
 
@@ -423,6 +437,16 @@ def split_sample(data: pd.DataFrame, explore_fraction: float = 0.5, seed: int = 
     """Randomly split rows once, before any analysis, into discovery and confirmation parts.
 
     Record ``seed`` with the results so the split can be reproduced.
+
+    Args:
+        data: The full dataset as a pandas DataFrame.
+        explore_fraction: Share of rows assigned to discovery, strictly between
+            0 and 1. Default 0.5.
+        seed: Seed for the random row assignment.
+
+    Returns:
+        A ``(discovery_rows, confirmation_rows)`` pair of DataFrames that
+        keep the original row order and index.
     """
     if not isinstance(data, pd.DataFrame):
         raise TypeError("data must be a pandas DataFrame")
@@ -513,10 +537,20 @@ def confirmation_fit(result: ExploreResult, data: pd.DataFrame, folds: int = 10,
 
 For each target selected during discovery, its kept predictors (the network) and its whole
     candidate pool are re-fitted with cross-validation within ``data``, using
-the selected discovery engine, and scored on held-out rows. The predictors were
+    the selected discovery engine, and scored on held-out rows. The predictors were
     chosen on other data, so the network R² is free of selection bias. Rows
     with a missing value in the target or its pool are dropped for that target.
     Scalar calls retain their existing target-seeded fold assignments.
+
+    Args:
+        result: The discovery result whose network is scored.
+        data: Independent observations.
+        folds: Cross-validation folds used within ``data``. Default 10.
+        seed: Seed for the fold assignment.
+
+    Returns:
+        A DataFrame with one row per target: the confirmation-sample R² of
+        its network and of its whole pool.
     """
     return _confirmation_fit(result, data, folds, seed)
 
@@ -546,6 +580,7 @@ class SplitResult:
         return self.exploration
 
     def summary(self) -> str:
+        """Plain-text overview: the split, the discovered network, and each link's confirmation result."""
         s = self.settings
         lines = [f"Split (seed {s['split_seed']}): discovery on {s['n_explore']} rows, "
                  f"confirmed on {s['n_confirm']} rows with {s['confirm_engine']} "
@@ -584,6 +619,24 @@ def explore_and_confirm(data: pd.DataFrame, outcome: str, predictors=None, engin
 
     Splitting suits N of about 1,000 or more; with less data both parts lose
     power, and confirming in a new sample is better.
+
+    Args:
+        data: The full dataset as a pandas DataFrame.
+        outcome: Column name of the outcome.
+        predictors: Candidate predictors, or ``None`` for every eligible column.
+        engine: Discovery learner: ``"ols"``, ``"elastic_net"`` or ``"lightgbm"``.
+        config: A ``DiscoveryConfig``, or ``None`` for the defaults.
+        explore_fraction: Share of rows used for discovery. Default 0.5.
+        split_seed: Seed for the row split.
+        confirm_engine: Learner for confirmation; see ``confirm``.
+        include_flagged: Also confirm flagged links.
+        correction: ``"holm"`` (default) or ``"bh"``.
+        alpha: Significance threshold for adjusted p-values.
+        controls: Variables adjusted for in every model but never tested.
+        covariates: Variables adjusted for, tested and drawn, never targets.
+
+    Returns:
+        A ``SplitResult`` with the ``discovery`` network and its ``confirmation`` table.
     """
     from opennet.explore import explore
     if len(data) < 1000:

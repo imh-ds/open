@@ -19,6 +19,8 @@ from sklearn.utils import _safe_indexing, indexable
 
 @dataclass(frozen=True)
 class PairValidationConfig:
+    """Settings for the spline-based validation of candidate interaction pairs."""
+
     max_pairs: int = 2
     max_fits: int = 100
     knots: tuple = (3, 5)
@@ -42,6 +44,8 @@ class PairValidationConfig:
 
 
 class SplinePairFeatures(BaseEstimator, TransformerMixin):
+    """Scikit-learn transformer that expands one pair of columns into spline features."""
+
     def __init__(self,n_knots=3,pair=None):
         self.n_knots=n_knots
         self.pair=pair

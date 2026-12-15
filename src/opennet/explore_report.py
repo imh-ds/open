@@ -397,7 +397,20 @@ def _apa(v):
 
 def format_node_label(label: str, max_word_length: int = 10, max_line_length: int = 10,
                       abbr_length: int = 5) -> str:
-    """Title-case, shorten long words and wrap a graph label without dropping words."""
+    """Title-case, shorten long words and wrap a graph label without dropping words.
+
+    This is the formatting the graph applies to node names by default. The full
+    variable names always remain in the result tables.
+
+    Args:
+        label: The variable name to format.
+        max_word_length: Words longer than this are shortened at a consonant boundary.
+        max_line_length: Line width in characters at which the label wraps onto a new line.
+        abbr_length: Target length of a shortened word.
+
+    Returns:
+        The formatted label, with line breaks where it wraps.
+    """
     if not isinstance(label, str):
         raise TypeError("label must be a string")
     for name, value in (("max_word_length", max_word_length),
@@ -2007,7 +2020,21 @@ def _soft(hex_color: str, amount: float = .45) -> str:
 
 def plot_outcomes(result: MultiOutcomeResult, layout: Literal["facets", "combined"] = "facets",
                   path: str | Path | None = None, style: GraphStyle | None = None) -> Figure | Path:
-    """Plot separate outcome networks as radial facets or an outcome-colored overlay."""
+    """Plot separate outcome networks as radial facets or an outcome-colored overlay.
+
+    Args:
+        result: A ``MultiOutcomeResult`` from ``analyze(outcomes=[...])``.
+        layout: ``"facets"`` (default) draws one panel per outcome; ``"combined"``
+            overlays all outcomes in one graph, coloured by outcome. The overlay
+            combines separate predictive analyses and does not model correlated
+            outcome errors.
+        path: File to save the figure to. ``None`` returns the matplotlib Figure
+            instead. Requires the ``visualization`` extra.
+        style: A ``GraphStyle`` controlling sizes, labels and colours.
+
+    Returns:
+        The saved ``Path`` when ``path`` is given, otherwise the ``Figure``.
+    """
     if layout not in ("facets", "combined"):
         raise ValueError("layout must be 'facets' or 'combined'")
     if not result.by_outcome:

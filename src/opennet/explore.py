@@ -119,6 +119,48 @@ def _blocks_in(config, candidates) -> tuple:
 
 @dataclass(frozen=True)
 class ExploreConfig:
+    """Settings for one discovery run (also exported as ``DiscoveryConfig``).
+
+    Every field has a validated default; most analyses need none of them. Pass an
+    instance as ``config=`` to ``discover``, ``analyze`` or any other workflow.
+    Invalid values raise ``ValueError`` when the object is created.
+
+    Attributes:
+        folds: Number of cross-validation folds (at least 2). Each predictor is
+            judged on how many of these folds it beats the noise bar.
+        repeats: How many times the whole fold split is repeated (at least 1).
+            More repeats make the fold tally steadier but multiply run time.
+        keep: Share of folds a predictor must beat the noise bar in to be
+            *kept* (solid link; it becomes a target at the next depth). Default 0.80.
+        flag: Share of folds needed to be *flagged* (weak lead, dotted link;
+            it does not become a target). Must satisfy ``0 < flag <= keep <= 1``.
+            Default 0.40.
+        noise_quantile: Quantile of the shuffled noise columns' values used as
+            the noise bar, in (0, 1). Default 0.95.
+        tuning_folds: Inner folds used to tune each learner's hyperparameters
+            inside every training set (at least 2).
+        dependence_pair: Absolute Spearman correlation at or above which two
+            predictors count as correlated and are assessed as a possible
+            shared group, in [0, 1]. Default 0.70.
+        noise_groups: Number of size-matched sets of noise columns drawn as the
+            reference for groups, interactions and blocks (at least 1).
+        interactions: Whether to test pairwise interactions. They are reported
+            but never promote a variable to the next depth.
+        max_interaction_pairs: Most candidate pairs tested for interaction per
+            target (0 or more).
+        hide_below: Links whose median held-out R² lost is below this are
+            marked hidden: not drawn and not promoted. ``None`` turns this off.
+            Default 0.001.
+        max_depth: Most layers to build, with the outcome at depth 0. ``None``
+            (default) has no cap. Targets stopped by the cap are listed in
+            ``result.truncation``.
+        seed: Integer in [0, 2**32) that fixes the folds and noise columns, so
+            a run can be reproduced.
+        blocks: Optional a priori measurement blocks, as a mapping of block name
+            to a list of two or more member variables, for example
+            ``{"spillover": ["WFpos", "FWpos"]}``. Members are assessed jointly
+            and stay separate variables. See "Declared blocks" in the method guide.
+    """
     folds: int = 10
     repeats: int = 1
     keep: float = 0.80
@@ -165,6 +207,31 @@ class ExploreConfig:
 
 @dataclass(frozen=True)
 class ExploreResult:
+    """The outcome of one discovery run (also exported as ``DiscoveryResult``).
+
+    Call ``summary()`` for a plain-text overview. The fields are pandas tables
+    and dictionaries you can inspect or export:
+
+    Attributes:
+        nodes: One row per variable placed in the network: its ``depth`` and ``parents``.
+        links: One row per relation: a single predictor, a shared group or an
+            interaction, with its tier, fold tally and held-out R² lost.
+        pairs: Classification of correlated predictor pairs.
+        folds: Every fold-level contrast, for real and noise columns.
+        bars: The noise bar for each target and contrast.
+        stops: Why each target stopped expanding: ``NOTHING_KEPT``, ``NO_CANDIDATES``
+            or ``MAX_DEPTH``.
+        settings: The settings the run used, including outcome, engine, N and seed.
+        fit: Network fit per target: held-out R² from its kept predictors and
+            from its whole candidate pool.
+        assessment_ids: Internal provenance for shared multi-outcome runs;
+            empty for single runs.
+        truncation: Filled only when ``max_depth`` stopped expansion with
+            candidates still unassessed; empty otherwise.
+        directions: Signed effect of each candidate for OLS and Elastic-Net
+            (empty for other engines). It describes the fitted model and is not a
+            tested or confirmed sign.
+    """
     nodes: pd.DataFrame     # variable, depth, parents
     links: pd.DataFrame     # one row per unique, shared-group or interaction relation
     pairs: pd.DataFrame     # dependence-pair classes (C4)
@@ -187,6 +254,7 @@ class ExploreResult:
     directions: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=DIRECTION_COLUMNS))
 
     def summary(self) -> str:
+        """Plain-text overview of the settings and the kept and flagged links at each depth."""
         s = self.settings
         split = f"{s['folds']} folds" + (f" x {s['repeats']} repeats" if s.get("repeats", 1) > 1 else "")
         lines = [f"Outcome: {s['outcome']}  (engine {s['engine']}, N = {s['n']}, {split}; "
@@ -976,11 +1044,28 @@ def explore(data: pd.DataFrame, outcome: str, predictors=None, engine="ols",
             config: ExploreConfig | None = None, controls=None, covariates=None) -> ExploreResult:
     """Build the discovery network for ``outcome``, one depth at a time.
 
-    ``controls`` are adjusted for in every model but never tested or used as
-    targets. ``covariates`` are tested and drawn but never become targets. A
-    dependence group counts only when none of its members is kept by itself;
-    a kept group promotes all of its members. Interactions are reported but
-    promote nothing.
+    Depth 1 finds the predictors that beat the noise bar for the outcome; each
+    kept predictor then becomes a target at the next depth, drawing on the
+    variables not yet placed. A dependence group counts only when none of its
+    members is kept by itself; a kept group promotes all of its members.
+    Interactions are reported but promote nothing.
+
+    Args:
+        data: Observations as a pandas DataFrame, one row each. The outcome
+            must be numeric and complete.
+        outcome: Column name of the outcome (depth 0).
+        predictors: Candidate predictor columns, or ``None`` to use every
+            other eligible column.
+        engine: Learner: ``"ols"`` (default), ``"elastic_net"`` or ``"lightgbm"``.
+        config: A ``DiscoveryConfig`` with folds, thresholds, depth cap and
+            seed. ``None`` uses the defaults.
+        controls: Variables adjusted for in every model but never tested,
+            drawn or used as targets.
+        covariates: Variables adjusted for and also tested and drawn, but never
+            used as targets.
+
+    Returns:
+        An ``ExploreResult`` (``DiscoveryResult``) holding the network tables.
     """
     return _explore_core(data, outcome, predictors, engine, config, controls, covariates)
 

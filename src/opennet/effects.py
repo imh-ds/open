@@ -61,6 +61,17 @@ def effects_table(result, confirmation: pd.DataFrame | None = None, confirmation
     links only; blocks, groups and interactions have none, and ``confirmation_note`` says so). The
     ``target_r2_*`` columns are the target's cross-validated R² from its kept predictors and from its whole pool,
     and on the confirmation sample.
+
+    Args:
+        result: A discovery result, split result or multi-outcome result.
+        confirmation: Confirmation table to merge in. Taken from a split result
+            automatically when omitted.
+        confirmation_fit: Confirmation-sample network fit. Taken from a split
+            result automatically when omitted.
+        include: ``"drawn"`` (default), ``"kept"`` or ``"all"``, as above.
+
+    Returns:
+        A DataFrame with one row per link. It is also what ``save_split`` writes to ``effects.csv``.
     """
     if include not in ("drawn", "kept", "all"):
         raise ValueError('include must be "drawn", "kept" or "all"')

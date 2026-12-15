@@ -9,7 +9,17 @@ BACKEND_ENGINES = ("pls", "svr")
 
 
 def make_predictor(engine: str, random_seed: int = 0, preprocessing=None):
-    """Return an unfitted predictor. LightGBM is imported only when requested."""
+    """Return an unfitted predictor. LightGBM is imported only when requested.
+
+    Args:
+        engine: ``"ols"``, ``"elastic_net"`` or ``"lightgbm"``. ``"pls"`` and ``"svr"``
+            exist but were dropped from the validated set (see docs/engines.md).
+        random_seed: Seed for learners with randomness (LightGBM).
+        preprocessing: Optional ``PreprocessingConfig``; the validated default is used when omitted.
+
+    Returns:
+        An unfitted ``Predictor``.
+    """
     if engine == "elastic_net":
         return ElasticNetPredictor(preprocessing)
     if engine == "ols":

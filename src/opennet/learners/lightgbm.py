@@ -14,6 +14,8 @@ GRID = {"num_leaves": [7, 15], "learning_rate": [.05, .1]}
 
 
 class LightGBMPredictor(Predictor):
+    """Gradient-boosted trees (LightGBM) for curved or U-shaped effects; needs the ``lightgbm`` extra."""
+
     engine_name = "lightgbm"
 
     def __init__(self, preprocessing=None, random_seed=0):
