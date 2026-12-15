@@ -83,6 +83,15 @@ shows the depth, and grey dashed nodes are predictors that were only flagged.
   predictive too, for example a noisy measure predicting its source. It is not a
   partial correlation either. Depth is predictive distance from the outcome,
   not a causal order.
+- **Edge colour shows the sign of the effect** (on by default; turn it off with
+  `show_direction=False`). Green with `+` is positive, red with `−` negative, and
+  purple with `±` means folds disagree or the effect rises and falls. Edges with
+  no single sign (blocks, interactions) keep the normal colour. For OLS and
+  Elastic-Net the sign comes from the fitted coefficients; for LightGBM it comes
+  from each predictor's accumulated local effect profile, which has not been
+  validated as a sign test. A sign describes the fitted model, not a tested or
+  causal effect. Edge thickness and labels show *how much* a predictor matters;
+  colour shows *which way*.
 - **Tan nodes** are covariates (see below), and the footnote lists any
   controls.
 - **Network fit (green ring around each target):** the filled share of the
@@ -192,6 +201,45 @@ table = confirm(result, new_sample)     # Holm-adjusted p-values for the frozen 
 candidate pool. It uses OLS + HC4 (calibrated from N ≥ 275) or LightGBM's
 combined GCM/PCM test (calibrated from N ≥ 300).
 
+## Tables for reports
+
+Every number on the graph is also available as a table:
+
+```python
+from opennet.api import effects_table, model_table
+
+effects = effects_table(split)             # one row per link: ΔR², noise bar, folds passed, p-values, sign
+models = model_table(split)                # APA-style table of the stepwise models (standardized β by default)
+models.save("models.html")                 # or "models.csv"
+```
+
+`effects_table` also accepts a discovery-only result, and `save_split` writes it
+as `effects.csv` (with `directions.csv` where signs exist). `model_table` takes
+a split result and offers `coefficient="unstandardized"`, `ci="stacked"`,
+`include="kept"` or `"confirmed"`, and `digits`. To draw a path-diagram-style
+graph with no fit rings or edge numbers, use
+`plot_discovery(result, "network.png", show_r2=False, edge_labels=None)`.
+
+## Blocks and depth limit
+
+**Declared blocks.** If several variables belong together conceptually but you
+want to keep them separate, declare them before the analysis:
+
+```python
+config = DiscoveryConfig(blocks={"spillover": ["WFpos", "FWpos"]})
+```
+
+A block is assessed jointly against noise and, if kept, its members move to the
+next layer together. It is drawn as one node with a matrix of which predictors
+predict which member. It has no group-level confirmation, and its joint test has
+not been calibrated in a validation study. See "Declared blocks" in the
+[method guide](docs/method.md).
+
+**Depth limit.** `DiscoveryConfig(max_depth=2)` stops after two layers (the
+outcome is depth 0; the default is no cap). Targets stopped by the cap are
+listed in `result.discovery.truncation`; that means they were not assessed, not
+that they failed.
+
 ## Multiple outcomes
 
 Use one call to coordinate separate networks on the same row split:
@@ -214,6 +262,28 @@ predictive analyses and does not estimate correlated outcome errors. See the
 [multi-outcome API guide](docs/api.md#several-outcomes-in-one-call) for correction
 scopes, exact reuse, result tables, and export behavior.
 Plotting requires the `visualization` extra described above.
+
+## Terms used in the output
+
+| Term | Meaning |
+|---|---|
+| Held-out R² | How well a model predicts rows it was not fitted on, from cross-validation. |
+| R² lost (ΔR²) | The drop in held-out R² when one predictor is removed: its unique predictive contribution. |
+| Noise bar | The 95th percentile of R² lost for shuffled noise columns. A real predictor must beat it. |
+| Fold tally | In how many of the folds a predictor beat the noise bar, for example 9/10. A discovery rule, not a p-value. |
+| Kept, flagged | Beat the noise bar in at least 80% of folds (kept) or 40–79% (flagged). |
+| Confirmation | A test of the links found in discovery on independent data. |
+| Holm adjustment | A multiple-testing correction, so that the chance of confirming any false link stays at the chosen alpha. |
+| HC4 | Heteroskedasticity-robust standard errors used by the OLS confirmation test. |
+| GCM/PCM | The conditional-independence tests used to confirm LightGBM links. |
+
+## What OPEN does not do
+
+- It does not establish causation. Arrows are prediction, and depth is predictive distance, not causal order.
+- Discovery is exploratory and hypothesis-generating. Confirm links on independent data.
+- Outcomes must be numeric and complete. Dummy-code categorical predictors first.
+- Splitting one dataset suits N of about 1,000 or more; with less data, discover on all of it and confirm on a new sample.
+- Declared-block joint tests and LightGBM effect signs have not been validated.
 
 ## Reproducing the evidence
 
