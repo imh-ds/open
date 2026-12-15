@@ -17,7 +17,7 @@
 <p>Prefer to learn one line at a time? Start with the <a href="tutorial.html">step-by-step Python tutorial</a>: load one dataset, build your first network, read the output, then add settings as you need them.</p>
 <div class="notice"><strong>Before you begin:</strong> These datasets are simulated. OPEN finds predictive relationships within a chosen model; an arrow does not establish a cause, a mechanism, or the order in which events occurred.</div></div></header>
 <div class="wrap layout"><nav class="toc" aria-label="On this page"><strong>Follow the projects</strong>
-<a href="#start">Start here</a><a href="#business">1. The business question</a><a href="#design">Design the analysis</a><a href="#business-run">Run and read it</a><a href="#business-decide">What should the team conclude?</a><a href="#psych">2. The psychology question</a><a href="#psych-results">Compare the networks</a><a href="#covariates">What about age?</a><a href="#engines">What if we change engines?</a><a href="#next">Take it to your study</a></nav>
+<a href="#start">Start here</a><a href="#business">1. The business question</a><a href="#design">Design the analysis</a><a href="#business-run">Run and read it</a><a href="#business-decide">What should the team conclude?</a><a href="#report">Direction and tables</a><a href="#psych">2. The psychology question</a><a href="#psych-results">Compare the networks</a><a href="#covariates">What about age?</a><a href="#engines">What if we change engines?</a><a href="#next">Take it to your study</a></nav>
 <main class="content">
 <section id="start"><h2>Start here</h2><p>OPEN starts with an outcome and candidate predictors. It looks for predictors that contribute on held-out folds, then can repeat the search for predictors of those retained variables. The resulting layers are a map of <em>predictive</em> relationships.</p><p>In each project we reserve one part of the data for discovery and another for confirmation. The confirmation stage tests selected links on independent rows. A separate fit calculation asks how well the selected predictors perform together. These are related but different questions.</p><p>To follow along, run the code blocks in order from the repository root. The included datasets have 1,200 fictional observations each. You can also read the results without running anything.</p>
 <pre><button class="copy" type="button">Copy</button><code>git clone https://github.com/imh-ds/open.git
@@ -59,6 +59,25 @@ print(result.confirmation)      # p, p_adjusted, confirmed, n, note
 print(result.fit)               # confirmation fit for each target
 print(result.discovery.stops)   # why expansion stopped</code></pre>
 <p>In real data inspect sample sizes as well as fit. Discovery imputes missing predictor values within training folds; confirmation uses complete rows for each target and its frozen pool. Missingness may therefore change the sample behind a confirmation result. A negative held-out R² is possible: it means the fold predictions performed worse than the calculation’s baseline.</p></section>
+<section id="report"><h2>Which way does each link point, and how do I report it?</h2><p>The graph&rsquo;s thickness and labels show <em>how much</em> a predictor matters (held-out R&sup2; lost). Edge <em>colour</em> shows <em>which way</em> it points. With OLS and Elastic-Net, green with <code>+</code> means the fitted coefficient is positive, red with <code>&minus;</code> negative, and purple with <code>&plusmn;</code> that folds disagree. LightGBM signs come from each predictor&rsquo;s accumulated local effect profile, a description that has not been validated as a test. Colour is on by default; pass <code>GraphStyle(show_direction=False)</code> to turn it off. The earlier images on this page were drawn before colouring was added, so a graph you draw now will show it.</p>
+<p>A sign describes the fitted model. It is not a test, a benefit, or a cause. Every number on the graph is also available as a table, which is easier to put in a report:</p>
+<pre><button class="copy" type="button">Copy</button><code>from opennet.api import effects_table, model_table
+
+links = effects_table(result, include="kept")   # one row per kept link
+print(links[["target", "predictor", "delta_r2", "folds_passed",
+             "direction", "confirmed"]])
+
+models = model_table(result, include="kept")    # APA-style stepwise models
+models.save("business-models.html")             # or "business-models.csv"</code></pre>
+<p>For the business run above, the kept links come out like this (tutorial data, seed 42):</p>
+<div class="table-wrap"><table><thead><tr><th>Target</th><th>Predictor</th><th>R&sup2; lost</th><th>Folds passed</th><th>Direction</th><th>Confirmed</th></tr></thead><tbody>
+<tr><td>Renewal intent</td><td>Adoption</td><td>.083</td><td>10/10</td><td>positive</td><td>yes</td></tr>
+<tr><td>Renewal intent</td><td>Support rating</td><td>.054</td><td>8/10</td><td>positive</td><td>yes</td></tr>
+<tr><td>Adoption</td><td>Setup quality</td><td>.122</td><td>10/10</td><td>positive</td><td>yes</td></tr>
+<tr><td>Adoption</td><td>Training</td><td>.029</td><td>8/10</td><td>positive</td><td>yes</td></tr>
+<tr><td>Support rating</td><td>Response speed</td><td>.206</td><td>10/10</td><td>positive</td><td>yes</td></tr>
+<tr><td>Support rating</td><td>Success contacts</td><td>.049</td><td>9/10</td><td>positive</td><td>yes</td></tr></tbody></table></div>
+<p><code>effects_table</code> also holds the noise bar, the range of R&sup2; lost across folds, adjusted p-values and, for OLS, the confirmation slope with its HC4 standard error and 95% interval. <code>model_table</code> reports standardized &beta; by default, with <code>ci="stacked"</code> for the single-column layout. Both are saved by <code>save_split</code> (<code>effects.csv</code>, <code>directions.csv</code>). See the <a href="api.md#tables-blocks-and-depth-limit">API guide</a> and the <a href="method.md">method guide</a> for every option.</p></section>
 <section id="psych"><span class="pill">Project 2 · two outcomes</span><h2>Do the same factors predict well-being and anxiety?</h2><p>A fictional psychology team surveys 1,200 adults. It wants separate predictive maps for well-being and anxiety symptom scores, both measured on a 1–7 scale. Anxiety here is a score, not a clinical diagnosis. The team includes ten candidate measures, including stress, daily hassles, social support and age.</p><p>The outcomes share participants and may be correlated. <code>analyze</code> uses one split and builds a separate network for each outcome; it does not estimate correlated outcome errors or fit a joint outcome model. Shared participants alone do not require such a model for these separate predictive questions. The default Holm correction covers testable links across both outcome networks.</p>
 <pre><button class="copy" type="button">Copy</button><code>from opennet.api import plot_outcomes, save_batch
 
